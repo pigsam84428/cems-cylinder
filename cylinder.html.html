@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>CEMS 鋼瓶每月使用紀錄（手機線上版）</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-sub: #f8fafc;
+    --navy: #1e3a5f;
+    --navy-light: #2b4f7e;
+    --border: #cbd5e1;
+    --border-light: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --danger-bg: #fee2e2;
+    --danger-bd: #ef4444;
+    --danger-tx: #991b1b;
+    --ok-bg: #dcfce7;
+    --ok-tx: #166534;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding-bottom: 76px;
+  }
+
+  /* Header */
+  .app-header {
+    background: var(--navy);
+    color: #fff;
+    padding: 14px 16px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .app-title {
+    font-size: 1.08rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+  }
+  .app-sub {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    margin-top: 2px;
+  }
+  .month-picker {
+    background: rgba(255,255,255,0.14);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-family: inherit;
+    outline: none;
+  }
+  .month-picker::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 64px;
+    z-index: 25;
+  }
+  .tab-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 11px 6px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .tab-btn.active {
+    color: var(--navy);
+    border-bottom-color: var(--navy);
+    background: var(--surface-sub);
+  }
+
+  /* Container */
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .card-title {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--bg);
+    color: var(--muted);
+  }
+  .badge.saved { background: var(--ok-bg); color: var(--ok-tx); }
+  .badge.danger { background: var(--danger-bg); color: var(--danger-tx); }
+
+  /* Date Navigator */
+  .date-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .date-nav button {
+    border: 1px solid var(--border);
+    background: var(--surface-sub);
+    color: var(--navy);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .date-nav input[type="date"] {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-align: center;
+    font-family: inherit;
+  }
+
+  /* Gas Pressure List */
+  .gas-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: var(--surface-sub);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .gas-item.low-warn {
+    background: var(--danger-bg);
+    border-color: var(--danger-bd);
+  }
+  .gas-label {
+    flex: 1;
+  }
+  .gas-name {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .gas-hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .gas-item.low-warn .gas-hint {
+    color: var(--danger-tx);
+    font-weight: 700;
+  }
+  .gas-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gas-input {
+    width: 108px;
+    padding: 8px 10px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    text-align: right;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    font-family: -apple-system, "Segoe UI", monospace;
+  }
+  .gas-input:focus { border-color: var(--navy); }
+  .gas-item.low-warn .gas-input {
+    border-color: var(--danger-bd);
+    color: var(--danger-tx);
+  }
+  .unit {
+    font-size: 0.76rem;
+    color: var(--muted);
+    font-weight: 700;
+    min-width: 34px;
+  }
+
+  /* Form Grid */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .form-control {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.94rem;
+    font-family: inherit;
+    outline: none;
+  }
+  .form-control:focus { border-color: var(--navy); }
+
+  /* Buttons */
+  .btn-primary {
+    width: 100%;
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    padding: 12px 16px;
+    border-radius: 9px;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    margin-top: 6px;
+  }
+  .btn-primary:active { opacity: 0.88; }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .btn-outline {
+    background: var(--surface);
+    color: var(--navy);
+    border: 1.5px solid var(--navy);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-danger-sm {
+    background: var(--danger-bg);
+    color: var(--danger-tx);
+    border: 1px solid #fca5a5;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* Month Day Pills */
+  .day-pills {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+  }
+  .day-pill {
+    border: 1px solid var(--border-light);
+    background: var(--surface-sub);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 6px 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+  .day-pill.filled {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    color: #1e40af;
+  }
+  .day-pill.has-low {
+    background: var(--danger-bg);
+    border-color: #fca5a5;
+    color: var(--danger-tx);
+  }
+  .day-pill.current {
+    outline: 2px solid var(--navy);
+    font-weight: 900;
+  }
+
+  /* Replacement List */
+  .rep-item {
+    border: 1px solid var(--border-light);
+    border-left: 4px solid var(--navy);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background: var(--surface-sub);
+  }
+  .rep-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .rep-gas { font-weight: 800; color: var(--navy); font-size: 0.95rem; }
+  .rep-meta { font-size: 0.82rem; color: var(--text); line-height: 1.5; }
+  .rep-meta span { color: var(--muted); }
+
+  /* Preview Table */
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  table.preview-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    min-width: 440px;
+    text-align: center;
+  }
+  table.preview-tbl th, table.preview-tbl td {
+    border: 1px solid var(--border-light);
+    padding: 5px 4px;
+  }
+  table.preview-tbl th {
+    background: var(--navy);
+    color: #fff;
+    font-weight: 700;
+  }
+  table.preview-tbl td.low-cell {
+    background: var(--danger-bg);
+    color: var(--danger-tx);
+    font-weight: 800;
+  }
+  table.preview-tbl tr:nth-child(even) td {
+    background: var(--surface-sub);
+  }
+  table.preview-tbl tr:nth-child(even) td.low-cell {
+    background: var(--danger-bg);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 99px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    opacity: 0;
+    transition: all 0.25s ease;
+    z-index: 100;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Print-only formal A4 sheet */
+  #printArea { display: none; }
+
+  @media print {
+    @page { size: A4 portrait; margin: 8mm; }
+    body { background: #fff; padding: 0; color: #000; }
+    .app-header, .tabs, .container, .toast { display: none !important; }
+    #printArea { display: block !important; width: 100%; }
+    .p-title {
+      text-align: center;
+      font-size: 14.5pt;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .p-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9pt;
+      margin-bottom: 6px;
+      border-bottom: 1.5px solid #000;
+      padding-bottom: 3px;
+    }
+    table.p-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    table.p-tbl th, table.p-tbl td {
+      border: 1px solid #334155;
+      padding: 2px 3px;
+    }
+    table.p-tbl th {
+      background: #e2e8f0 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      font-weight: 700;
+    }
+    table.p-tbl td.p-low {
+      background: #fee2e2 !important;
+      color: #991b1b !important;
+      font-weight: 800;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .p-sec {
+      font-size: 9.5pt;
+      font-weight: 800;
+      margin: 6px 0 3px;
+    }
+    .p-sign {
+      display: flex;
+      justify-content: space-around;
+      font-size: 10pt;
+      font-weight: 700;
+      margin-top: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-top">
+    <div>
+      <div class="app-title">CEMS 鋼瓶每月使用紀錄</div>
+      <div class="app-sub">廠商：錦德 │ 一次側殘壓 &amp; 鋼瓶更換</div>
+    </div>
+    <input type="month" id="monthPicker" class="month-picker" onchange="onMonthChange()">
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('daily', this)">每日一次壓</button>
+  <button class="tab-btn" onclick="switchTab('replace', this)">鋼瓶更換</button>
+  <button class="tab-btn" onclick="switchTab('export', this)">總表與匯出</button>
+</nav>
+
+<main class="container">
+  <!-- TAB 1: 每日一次壓 -->
+  <section id="tab-daily" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">
+        <span>選擇紀錄日期</span>
+        <span id="dailyStatusBadge" class="badge">尚未填寫</span>
+      </div>
+      <div class="date-nav">
+        <button onclick="shiftDay(-1)">前一天</button>
+        <input type="date" id="dailyDate" onchange="loadDailyForm()">
+        <button onclick="shiftDay(1)">後一天</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>各鋼瓶一次側殘壓 (kg/cm² / bar)</span>
+        <span class="badge danger">≦ 25 亮紅提醒</span>
+      </div>
+      <div id="gasInputsWrap"></div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>巡檢人員</label>
+          <input type="text" id="dailyInspector" class="form-control" placeholder="輸入姓名">
+        </div>
+        <div class="form-group">
+          <label>異常 / 備註</label>
+          <input type="text" id="dailyNote" class="form-control" placeholder="選填">
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="saveDailyRecord()">儲存當日紀錄</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>本月已填寫日期總覽（點擊快速切換）</span>
+        <span id="filledCountBadge" class="badge">0 天</span>
+      </div>
+      <div id="dayPills" class="day-pills"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 鋼瓶更換 -->
+  <section id="tab-replace" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>新增鋼瓶更換紀錄</span>
+        <span class="badge">免每日填瓶號</span>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>更換日期與時間</label>
+          <input type="datetime-local" id="repTime" class="form-control">
+        </div>
+        <div class="form-group full">
+          <label>氣體類型</label>
+          <select id="repGas" class="form-control"></select>
+        </div>
+        <div class="form-group">
+          <label>舊瓶編號</label>
+          <input type="text" id="repOldNo" class="form-control" placeholder="例：JD-01">
+        </div>
+        <div class="form-group">
+          <label>舊瓶殘壓</label>
+          <input type="number" step="any" inputmode="decimal" id="repOldPress" class="form-control" placeholder="kg/cm²">
+        </div>
+        <div class="form-group">
+          <label>新瓶編號</label>
+          <input type="text" id="repNewNo" class="form-control" placeholder="例：JD-08">
+        </div>
+        <div class="form-group">
+          <label>新瓶有效期限</label>
+          <input type="date" id="repNewExp" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>氣密測漏確認</label>
+          <select id="repLeak" class="form-control">
+            <option value="正常">正常</option>
+            <option value="異常">異常</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>更換人員</label>
+          <input type="text" id="repStaff" class="form-control" placeholder="輸入姓名">
+        </div>
+        <div class="form-group full">
+          <label>備註</label>
+          <input type="text" id="repNote" class="form-control" placeholder="選填">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="addReplacement()">新增更換紀錄</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>本月已登記換瓶清單</span>
+        <span id="repCountBadge" class="badge">0 筆</span>
+      </div>
+      <div id="repListWrap"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 總表與匯出 -->
+  <section id="tab-export" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>一鍵輸出本月報表（單頁 A4 格式）</span>
+        <span id="exportMonthLabel" class="badge"></span>
+      </div>
+      <p style="font-size:0.83rem; color:var(--muted); margin-bottom:10px;">
+        輸出單張 A4 直式表格：包含 1~31 日一次側殘壓、低壓紅底警示、鋼瓶更換明細，下方簽核僅保留「填表人」與「複核」。
+      </p>
+      <button class="btn-primary" onclick="exportExcel()">下載 Excel A4 報表 (.xls)</button>
+      <div class="btn-row">
+        <button class="btn-outline" onclick="printMonthlySheet()">列印 / 存成 A4 PDF</button>
+        <button class="btn-outline" onclick="exportCSV()">下載純文字 CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>本月一次壓紀錄預覽</span>
+        <span class="badge">左右滑動檢視</span>
+      </div>
+      <div class="table-scroll" id="previewDailyWrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>本月鋼瓶更換紀錄預覽</span>
+      </div>
+      <div class="table-scroll" id="previewRepWrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>本機資料管理</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn-outline" style="font-size:0.82rem;" onclick="backupJSON()">備份全部紀錄</button>
+        <button class="btn-outline" style="font-size:0.82rem; border-color:#ef4444; color:#b91c1c;" onclick="clearCurrentMonth()">清除本月資料</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="printArea"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+const GASES = [
+  { key: "MIX", label: "混合氣(NOx CO SO2)", short: "混合氣(NOx CO SO2)", sub: "日常校正用" },
+  { key: "HCL", label: "HCL",               short: "HCL",               sub: "日常校正用" },
+  { key: "O2H", label: "O2高點",            short: "O2高點",            sub: "日常校正用" },
+  { key: "O2L", label: "O2低點",            short: "O2低點",            sub: "日常校正用" }
+];
+const LOW_LIMIT = 25;
+const STORAGE_KEY = "cems_cyl_monthly_v1";
+
+let db = loadDB();
+let currentMonth = "";
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { months: {}, lastStaff: "" };
+}
+
+function saveDB() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+}
+
+function getMonthData(ym) {
+  if (!db.months[ym]) db.months[ym] = { daily: {}, replacements: [] };
+  return db.months[ym];
+}
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function formatROCMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return `民國 ${y - 1911} 年 ${m} 月`;
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._tid);
+  el._tid = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("tab-" + name).classList.add("active");
+  if (name === "export") renderExportPreview();
+  if (name === "replace") renderReplacementList();
+}
+
+function initUI() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = pad2(now.getMonth() + 1);
+  const d = pad2(now.getDate());
+  currentMonth = `${y}-${m}`;
+
+  document.getElementById("monthPicker").value = currentMonth;
+  document.getElementById("dailyDate").value = `${y}-${m}-${d}`;
+
+  const wrap = document.getElementById("gasInputsWrap");
+  wrap.innerHTML = GASES.map(g => `
+    <div class="gas-item" id="row-${g.key}">
+      <div class="gas-label">
+        <div class="gas-name">${g.label}</div>
+        <div class="gas-hint" id="hint-${g.key}">${g.sub}</div>
+      </div>
+      <div class="gas-input-wrap">
+        <input type="number" step="any" inputmode="decimal" class="gas-input"
+               id="in-${g.key}" placeholder="--" oninput="checkLow('${g.key}')">
+        <span class="unit">bar</span>
+      </div>
+    </div>
+  `).join("");
+
+  document.getElementById("repGas").innerHTML = GASES.map(g =>
+    `<option value="${g.label}">${g.label}</option>`
+  ).join("");
+
+  resetReplacementFormTime();
+  if (db.lastStaff) {
+    document.getElementById("dailyInspector").value = db.lastStaff;
+    document.getElementById("repStaff").value = db.lastStaff;
+  }
+
+  loadDailyForm();
+  renderDayPills();
+  renderReplacementList();
+}
+
+function resetReplacementFormTime() {
+  const now = new Date();
+  const str = `${now.getFullYear()}-${pad2(now.getMonth()+1)}-${pad2(now.getDate())}T${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  document.getElementById("repTime").value = str;
+}
+
+function onMonthChange() {
+  const val = document.getElementById("monthPicker").value;
+  if (!val) return;
+  currentMonth = val;
+  const curDate = document.getElementById("dailyDate").value;
+  if (!curDate.startsWith(currentMonth)) {
+    document.getElementById("dailyDate").value = `${currentMonth}-01`;
+  }
+  loadDailyForm();
+  renderDayPills();
+  renderReplacementList();
+  renderExportPreview();
+}
+
+function shiftDay(delta) {
+  const cur = document.getElementById("dailyDate").value;
+  if (!cur) return;
+  const dt = new Date(cur + "T00:00:00");
+  dt.setDate(dt.getDate() + delta);
+  const ym = `${dt.getFullYear()}-${pad2(dt.getMonth()+1)}`;
+  const full = `${ym}-${pad2(dt.getDate())}`;
+  document.getElementById("dailyDate").value = full;
+  if (ym !== currentMonth) {
+    currentMonth = ym;
+    document.getElementById("monthPicker").value = ym;
+  }
+  loadDailyForm();
+  renderDayPills();
+}
+
+function checkLow(key) {
+  const valStr = document.getElementById("in-" + key).value.trim();
+  const row = document.getElementById("row-" + key);
+  const hint = document.getElementById("hint-" + key);
+  const g = GASES.find(x => x.key === key);
+  const num = parseFloat(valStr);
+  if (valStr !== "" && !isNaN(num) && num > 0 && num <= LOW_LIMIT) {
+    row.classList.add("low-warn");
+    hint.textContent = "低壓警戒 (≦25) 請注意備瓶！";
+  } else {
+    row.classList.remove("low-warn");
+    hint.textContent = g.sub;
+  }
+}
+
+function loadDailyForm() {
+  const fullDate = document.getElementById("dailyDate").value;
+  if (!fullDate) return;
+  const ym = fullDate.slice(0, 7);
+  if (ym !== currentMonth) {
+    currentMonth = ym;
+    document.getElementById("monthPicker").value = ym;
+  }
+  const dayNum = String(parseInt(fullDate.slice(8, 10), 10));
+  const rec = getMonthData(currentMonth).daily[dayNum];
+
+  const badge = document.getElementById("dailyStatusBadge");
+  if (rec) {
+    badge.textContent = "已有紀錄";
+    badge.className = "badge saved";
+    GASES.forEach(g => {
+      document.getElementById("in-" + g.key).value = rec[g.key] ?? "";
+      checkLow(g.key);
+    });
+    document.getElementById("dailyInspector").value = rec.inspector || db.lastStaff || "";
+    document.getElementById("dailyNote").value = rec.note || "";
+  } else {
+    badge.textContent = "尚未填寫";
+    badge.className = "badge";
+    GASES.forEach(g => {
+      document.getElementById("in-" + g.key).value = "";
+      checkLow(g.key);
+    });
+    document.getElementById("dailyInspector").value = db.lastStaff || "";
+    document.getElementById("dailyNote").value = "";
+  }
+  renderDayPills();
+}
+
+function saveDailyRecord() {
+  const fullDate = document.getElementById("dailyDate").value;
+  if (!fullDate) return;
+  const ym = fullDate.slice(0, 7);
+  const dayNum = String(parseInt(fullDate.slice(8, 10), 10));
+  const mData = getMonthData(ym);
+
+  const rec = {
+    inspector: document.getElementById("dailyInspector").value.trim(),
+    note: document.getElementById("dailyNote").value.trim()
+  };
+  let hasAny = false;
+  GASES.forEach(g => {
+    const v = document.getElementById("in-" + g.key).value.trim();
+    rec[g.key] = v;
+    if (v !== "") hasAny = true;
+  });
+
+  if (!hasAny && !rec.note) {
+    delete mData.daily[dayNum];
+    saveDB();
+    loadDailyForm();
+    showToast("已清除該日空白紀錄");
+    return;
+  }
+
+  if (rec.inspector) db.lastStaff = rec.inspector;
+  mData.daily[dayNum] = rec;
+  saveDB();
+  loadDailyForm();
+  showToast(`已儲存 ${dayNum} 日一次壓紀錄`);
+}
+
+function renderDayPills() {
+  const wrap = document.getElementById("dayPills");
+  const [y, m] = currentMonth.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const mData = getMonthData(currentMonth);
+  const curDay = parseInt((document.getElementById("dailyDate").value || "").slice(8, 10), 10);
+
+  let filledCount = 0;
+  let html = "";
+  for (let d = 1; d <= daysInMonth; d++) {
+    const rec = mData.daily[String(d)];
+    let cls = "day-pill";
+    if (rec) {
+      filledCount++;
+      const hasLow = GASES.some(g => {
+        const n = parseFloat(rec[g.key]);
+        return !isNaN(n) && n > 0 && n <= LOW_LIMIT;
+      });
+      cls += hasLow ? " has-low" : " filled";
+    }
+    if (d === curDay) cls += " current";
+    html += `<div class="${cls}" onclick="selectDay(${d})">${d}</div>`;
+  }
+  wrap.innerHTML = html;
+  document.getElementById("filledCountBadge").textContent = `${filledCount} / ${daysInMonth} 天`;
+}
+
+function selectDay(d) {
+  document.getElementById("dailyDate").value = `${currentMonth}-${pad2(d)}`;
+  loadDailyForm();
+}
+
+function addReplacement() {
+  const timeVal = document.getElementById("repTime").value;
+  if (!timeVal) { showToast("請填寫更換日期與時間"); return; }
+  const ym = timeVal.slice(0, 7);
+  const item = {
+    id: Date.now(),
+    time: timeVal.replace("T", " "),
+    gas: document.getElementById("repGas").value,
+    oldNo: document.getElementById("repOldNo").value.trim(),
+    oldPress: document.getElementById("repOldPress").value.trim(),
+    newNo: document.getElementById("repNewNo").value.trim(),
+    newExp: document.getElementById("repNewExp").value,
+    leak: document.getElementById("repLeak").value,
+    staff: document.getElementById("repStaff").value.trim(),
+    note: document.getElementById("repNote").value.trim()
+  };
+  if (item.staff) db.lastStaff = item.staff;
+
+  const mData = getMonthData(ym);
+  mData.replacements.push(item);
+  mData.replacements.sort((a, b) => a.time.localeCompare(b.time));
+  saveDB();
+
+  ["repOldNo", "repOldPress", "repNewNo", "repNewExp", "repNote"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  resetReplacementFormTime();
+  if (ym !== currentMonth) {
+    currentMonth = ym;
+    document.getElementById("monthPicker").value = ym;
+  }
+  renderReplacementList();
+  showToast("已新增鋼瓶更換紀錄");
+}
+
+function deleteReplacement(id) {
+  if (!confirm("確定刪除此筆鋼瓶更換紀錄？")) return;
+  const mData = getMonthData(currentMonth);
+  mData.replacements = mData.replacements.filter(x => x.id !== id);
+  saveDB();
+  renderReplacementList();
+  renderExportPreview();
+  showToast("已刪除紀錄");
+}
+
+function renderReplacementList() {
+  const list = getMonthData(currentMonth).replacements;
+  document.getElementById("repCountBadge").textContent = `${list.length} 筆`;
+  const wrap = document.getElementById("repListWrap");
+  if (!list.length) {
+    wrap.innerHTML = `<div style="text-align:center; color:var(--muted); padding:16px; font-size:0.86rem;">本月尚無鋼瓶更換紀錄</div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(r => `
+    <div class="rep-item">
+      <div class="rep-head">
+        <span class="rep-gas">${r.gas}</span>
+        <button class="btn-danger-sm" onclick="deleteReplacement(${r.id})">刪除</button>
+      </div>
+      <div class="rep-meta">
+        <span>時間：</span>${r.time}<br>
+        <span>舊瓶：</span>${r.oldNo || "-"}（殘壓 ${r.oldPress || "-"}） → <span>新瓶：</span>${r.newNo || "-"}（效期 ${r.newExp || "-"}）<br>
+        <span>測漏：</span>${r.leak} │ <span>人員：</span>${r.staff || "-"}${r.note ? " │ <span>備註：</span>" + r.note : ""}
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderExportPreview() {
+  document.getElementById("exportMonthLabel").textContent = formatROCMonth(currentMonth);
+  const mData = getMonthData(currentMonth);
+  const [y, m] = currentMonth.split("-").map(Number);
+  const days = new Date(y, m, 0).getDate();
+
+  let dHtml = `<table class="preview-tbl"><thead><tr>
+    <th>日期</th>${GASES.map(g => `<th>${g.short}</th>`).join("")}<th>巡檢人員</th><th>備註</th>
+  </tr></thead><tbody>`;
+  let hasAnyDay = false;
+  for (let d = 1; d <= days; d++) {
+    const rec = mData.daily[String(d)];
+    if (!rec) continue;
+    hasAnyDay = true;
+    dHtml += `<tr><td><strong>${d}日</strong></td>` + GASES.map(g => {
+      const v = rec[g.key] ?? "";
+      const n = parseFloat(v);
+      const isLow = v !== "" && !isNaN(n) && n > 0 && n <= LOW_LIMIT;
+      return `<td class="${isLow ? 'low-cell' : ''}">${v}</td>`;
+    }).join("") + `<td>${rec.inspector || ""}</td><td>${rec.note || ""}</td></tr>`;
+  }
+  if (!hasAnyDay) {
+    dHtml += `<tr><td colspan="${GASES.length + 3}" style="padding:14px; color:var(--muted);">本月尚未填寫每日一次壓紀錄</td></tr>`;
+  }
+  dHtml += `</tbody></table>`;
+  document.getElementById("previewDailyWrap").innerHTML = dHtml;
+
+  const reps = mData.replacements;
+  let rHtml = `<table class="preview-tbl" style="min-width:580px;"><thead><tr>
+    <th>更換時間</th><th>氣體類型</th><th>舊瓶號</th><th>舊瓶殘壓</th><th>新瓶號</th><th>新瓶效期</th><th>測漏</th><th>人員</th><th>備註</th>
+  </tr></thead><tbody>`;
+  if (!reps.length) {
+    rHtml += `<tr><td colspan="9" style="padding:14px; color:var(--muted);">本月尚無鋼瓶更換紀錄</td></tr>`;
+  } else {
+    reps.forEach(r => {
+      rHtml += `<tr>
+        <td>${r.time}</td><td>${r.gas}</td><td>${r.oldNo}</td><td>${r.oldPress}</td>
+        <td>${r.newNo}</td><td>${r.newExp}</td><td>${r.leak}</td><td>${r.staff}</td><td>${r.note}</td>
+      </tr>`;
+    });
+  }
+  rHtml += `</tbody></table>`;
+  document.getElementById("previewRepWrap").innerHTML = rHtml;
+}
+
+function buildFormalReportHTML(forExcel = false) {
+  const mData = getMonthData(currentMonth);
+  const rocLabel = formatROCMonth(currentMonth);
+  const reps = mData.replacements;
+  const repRows = Math.max(5, reps.length);
+
+  if (forExcel) {
+    // Unified 10-column A4 grid (total 690px) so both Daily (7 logical cols) & Replacement (9 logical cols) align cleanly
+    let excelDailyRows = "";
+    for (let d = 1; d <= 31; d++) {
+      const rec = mData.daily[String(d)] || {};
+      const cellHtml = (key, colspan) => {
+        const v = rec[key] ?? "";
+        const n = parseFloat(v);
+        const isLow = v !== "" && !isNaN(n) && n > 0 && n <= LOW_LIMIT;
+        const st = isLow ? ' style="background:#FEE2E2;color:#991B1B;font-weight:bold;"' : "";
+        const cs = colspan > 1 ? ` colspan="${colspan}"` : "";
+        return `<td${cs}${st}>${v}</td>`;
+      };
+      excelDailyRows += `<tr style="height:15.5pt;">
+        <td>${d} 日</td>
+        ${cellHtml("MIX", 2)}
+        ${cellHtml("HCL", 2)}
+        ${cellHtml("O2H", 1)}
+        ${cellHtml("O2L", 1)}
+        <td colspan="2">${rec.inspector || ""}</td>
+        <td style="text-align:left;">${rec.note || ""}</td>
+      </tr>`;
+    }
+
+    return `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<!--[if gte mso 9]>
+<xml>
+  <x:ExcelWorkbook>
+    <x:ExcelWorksheets>
+      <x:ExcelWorksheet>
+        <x:Name>鋼瓶每月使用紀錄</x:Name>
+        <x:WorksheetOptions>
+          <x:FitToPage/>
+          <x:Print>
+            <x:ValidPrinterInfo/>
+            <x:PaperSizeIndex>9</x:PaperSizeIndex>
+            <x:FitWidth>1</x:FitWidth>
+            <x:FitHeight>1</x:FitHeight>
+            <x:HorizontalResolution>600</x:HorizontalResolution>
+            <x:VerticalResolution>600</x:VerticalResolution>
+          </x:Print>
+          <x:Selected/>
+          <x:ProtectContents>False</x:ProtectContents>
+          <x:ProtectObjects>False</x:ProtectObjects>
+          <x:ProtectScenarios>False</x:ProtectScenarios>
+        </x:WorksheetOptions>
+      </x:ExcelWorksheet>
+    </x:ExcelWorksheets>
+  </x:ExcelWorkbook>
+</xml>
+<![endif]-->
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 0.3in 0.25in 0.3in 0.25in;
+    mso-header-margin: 0.15in;
+    mso-footer-margin: 0.15in;
+    mso-horizontal-page-align: center;
+    mso-vertical-page-align: center;
+  }
+  body { font-family: "微軟正黑體", sans-serif; margin: 0; }
+  table { border-collapse: collapse; table-layout: fixed; width: 690px; }
+  th, td {
+    border: 0.5pt solid #475569;
+    text-align: center;
+    vertical-align: middle;
+    font-size: 9pt;
+    padding: 1.5pt 3pt;
+    mso-number-format: "@";
+  }
+  th { background: #1E3A5F; color: #FFFFFF; font-weight: bold; }
+  .subth { background: #EBF1F5; color: #1E293B; font-weight: bold; font-size: 8.5pt; }
+  .title {
+    font-size: 13pt;
+    font-weight: bold;
+    background: #1E3A5F;
+    color: #FFFFFF;
+    border: none;
+    height: 26pt;
+  }
+  .meta {
+    background: #F1F5F9;
+    font-weight: bold;
+    font-size: 8.5pt;
+    text-align: left;
+    height: 18pt;
+  }
+  .sec-bar {
+    background: #334E68;
+    color: #FFFFFF;
+    font-weight: bold;
+    font-size: 9.5pt;
+    text-align: left;
+    height: 18pt;
+  }
+  .sign-cell {
+    border: none;
+    font-size: 10pt;
+    font-weight: bold;
+    height: 26pt;
+    vertical-align: bottom;
+  }
+</style>
+</head>
+<body>
+<table>
+  <colgroup>
+    <col width="46">
+    <col width="66">
+    <col width="82">
+    <col width="60">
+    <col width="56">
+    <col width="76">
+    <col width="76">
+    <col width="52">
+    <col width="60">
+    <col width="116">
+  </colgroup>
+  <tr><td colspan="10" class="title">CEMS 標準氣體鋼瓶每月一次壓與更換紀錄表</td></tr>
+  <tr>
+    <td colspan="3" class="meta">紀錄月份：${rocLabel}</td>
+    <td colspan="2" class="meta">供應廠商：錦德</td>
+    <td colspan="2" class="meta">單位：kg/cm² (bar)</td>
+    <td colspan="3" class="meta" style="color:#991B1B; text-align:right;">低壓警戒：一次側 ≦ 25 (紅底)</td>
+  </tr>
+  <tr style="height:26pt;">
+    <th>日期</th>
+    <th colspan="2">混合氣(NOx CO SO2)<br>(一次壓)</th>
+    <th colspan="2">HCL<br>(一次壓)</th>
+    <th>O2高點<br>(一次壓)</th>
+    <th>O2低點<br>(一次壓)</th>
+    <th colspan="2">巡檢人員</th>
+    <th>異常 / 備註</th>
+  </tr>
+  ${excelDailyRows}
+  <tr style="height:7pt;"><td colspan="10" style="border:none;"></td></tr>
+  <tr><td colspan="10" class="sec-bar">本月鋼瓶更換紀錄</td></tr>
+  <tr style="height:19pt;">
+    <th class="subth" colspan="2">更換日期與時間</th>
+    <th class="subth">氣體類型</th>
+    <th class="subth">舊瓶編號</th>
+    <th class="subth">舊瓶殘壓</th>
+    <th class="subth">新瓶編號</th>
+    <th class="subth">新瓶效期</th>
+    <th class="subth">氣密測漏</th>
+    <th class="subth">更換人員</th>
+    <th class="subth">備註</th>
+  </tr>
+  ${Array.from({length: repRows}).map((_, i) => {
+    const r = reps[i];
+    return r
+      ? `<tr style="height:17.5pt;"><td colspan="2">${r.time}</td><td>${r.gas}</td><td>${r.oldNo}</td><td>${r.oldPress}</td><td>${r.newNo}</td><td>${r.newExp}</td><td>${r.leak}</td><td>${r.staff}</td><td style="text-align:left;">${r.note}</td></tr>`
+      : `<tr style="height:17.5pt;"><td colspan="2">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+  }).join("")}
+  <tr style="height:8pt;"><td colspan="10" style="border:none;"></td></tr>
+  <tr>
+    <td colspan="5" class="sign-cell" style="text-align:left; padding-left:12pt;">填表人：________________________</td>
+    <td colspan="5" class="sign-cell" style="text-align:right; padding-right:12pt;">複核：________________________</td>
+  </tr>
+</table>
+</body>
+</html>`;
+  }
+
+  // Print A4 HTML
+  let dailyRowsHtml = "";
+  for (let d = 1; d <= 31; d++) {
+    const rec = mData.daily[String(d)] || {};
+    dailyRowsHtml += `<tr><td>${d} 日</td>` + GASES.map(g => {
+      const v = rec[g.key] ?? "";
+      const n = parseFloat(v);
+      const isLow = v !== "" && !isNaN(n) && n > 0 && n <= LOW_LIMIT;
+      return `<td${isLow ? ' class="p-low"' : ''}>${v}</td>`;
+    }).join("") + `<td>${rec.inspector || ""}</td><td style="text-align:left;">${rec.note || ""}</td></tr>`;
+  }
+
+  let repRowsHtml = "";
+  for (let i = 0; i < repRows; i++) {
+    const r = reps[i];
+    if (r) {
+      repRowsHtml += `<tr>
+        <td>${r.time}</td><td>${r.gas}</td><td>${r.oldNo}</td><td>${r.oldPress}</td>
+        <td>${r.newNo}</td><td>${r.newExp}</td><td>${r.leak}</td><td>${r.staff}</td><td style="text-align:left;">${r.note}</td>
+      </tr>`;
+    } else {
+      repRowsHtml += `<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+    }
+  }
+
+  return `
+    <div class="p-title">CEMS 標準氣體鋼瓶每月一次壓與更換紀錄表</div>
+    <div class="p-info">
+      <span>紀錄月份：${rocLabel}</span>
+      <span>供應廠商：錦德</span>
+      <span>壓力單位：kg/cm² (bar)</span>
+      <span>一次側低壓警戒：≦ 25</span>
+    </div>
+    <table class="p-tbl">
+      <thead><tr>
+        <th style="width:7%;">日期</th>
+        <th style="width:20%;">混合氣(NOx CO SO2)</th>
+        <th style="width:13%;">HCL</th>
+        <th style="width:13%;">O2高點</th>
+        <th style="width:13%;">O2低點</th>
+        <th style="width:12%;">巡檢人員</th>
+        <th style="width:22%;">異常 / 備註</th>
+      </tr></thead>
+      <tbody>${dailyRowsHtml}</tbody>
+    </table>
+    <div class="p-sec">本月鋼瓶更換紀錄</div>
+    <table class="p-tbl">
+      <thead><tr>
+        <th>更換日期與時間</th><th>氣體類型</th><th>舊瓶編號</th><th>舊瓶殘壓</th>
+        <th>新瓶編號</th><th>新瓶有效期限</th><th>氣密測漏</th><th>更換人員</th><th>備註</th>
+      </tr></thead>
+      <tbody>${repRowsHtml}</tbody>
+    </table>
+    <div class="p-sign">
+      <span>填表人：________________________</span>
+      <span>複核：________________________</span>
+    </div>`;
+}
+
+function downloadBlob(content, filename, mimeType) {
+  const blob = new Blob(["\uFEFF" + content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+}
+
+function exportExcel() {
+  const html = buildFormalReportHTML(true);
+  downloadBlob(html, `CEMS_鋼瓶每月使用紀錄_${currentMonth}_錦德.xls`, "application/vnd.ms-excel;charset=utf-8");
+  showToast("已匯出單頁 A4 Excel 報表");
+}
+
+function exportCSV() {
+  const mData = getMonthData(currentMonth);
+  const lines = [];
+  lines.push(`CEMS 標準氣體鋼瓶每月一次壓與更換紀錄表,${formatROCMonth(currentMonth)},廠商：錦德`);
+  lines.push(["日期", ...GASES.map(g => g.label), "巡檢人員", "異常/備註"].join(","));
+  for (let d = 1; d <= 31; d++) {
+    const rec = mData.daily[String(d)] || {};
+    const row = [`${d}日`, ...GASES.map(g => rec[g.key] ?? ""), rec.inspector || "", (rec.note || "").replace(/,/g, " ")];
+    lines.push(row.join(","));
+  }
+  lines.push("");
+  lines.push("本月鋼瓶更換紀錄");
+  lines.push("更換日期與時間,氣體類型,舊瓶編號,舊瓶殘壓,新瓶編號,新瓶有效期限,氣密測漏,更換人員,備註");
+  mData.replacements.forEach(r => {
+    lines.push([r.time, r.gas, r.oldNo, r.oldPress, r.newNo, r.newExp, r.leak, r.staff, (r.note || "").replace(/,/g, " ")].join(","));
+  });
+  downloadBlob(lines.join("\r\n"), `CEMS_鋼瓶每月使用紀錄_${currentMonth}_錦德.csv`, "text/csv;charset=utf-8");
+  showToast("已匯出 CSV 檔案");
+}
+
+function printMonthlySheet() {
+  document.getElementById("printArea").innerHTML = buildFormalReportHTML(false);
+  window.print();
+}
+
+function backupJSON() {
+  downloadBlob(JSON.stringify(db, null, 2), `CEMS_鋼瓶紀錄備份_${currentMonth}.json`, "application/json;charset=utf-8");
+  showToast("已下載本機資料備份");
+}
+
+function clearCurrentMonth() {
+  if (!confirm(`確定要清除 ${formatROCMonth(currentMonth)} 的所有一次壓與更換紀錄？`)) return;
+  delete db.months[currentMonth];
+  saveDB();
+  loadDailyForm();
+  renderDayPills();
+  renderReplacementList();
+  renderExportPreview();
+  showToast("已清除本月資料");
+}
+
+initUI();
+</script>
+</body>
+</html>
