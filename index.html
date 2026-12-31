@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>CEMS 鋼瓶每月使用紀錄（手機線上版）</title>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -601,13 +602,13 @@
   <section id="tab-export" class="tab-panel">
     <div class="card">
       <div class="card-title">
-        <span>一鍵輸出本月報表（單頁 A4 格式）</span>
+        <span>一鍵輸出本月報表（標準單頁 A4）</span>
         <span id="exportMonthLabel" class="badge"></span>
       </div>
       <p style="font-size:0.83rem; color:var(--muted); margin-bottom:10px;">
-        輸出單張 A4 直式表格：包含 1~31 日一次側殘壓、低壓紅底警示、鋼瓶更換明細，下方簽核僅保留「填表人」與「複核」。
+        直接輸出標準 <strong>.xlsx</strong> 單張 A4 直式表格（開啟無格式警告）：包含 1~31 日一次側殘壓、低壓紅底警示、鋼瓶更換明細與「填表人／複核」簽核欄。
       </p>
-      <button class="btn-primary" onclick="exportExcel()">下載 Excel A4 報表 (.xls)</button>
+      <button class="btn-primary" onclick="exportExcelXLSX()">下載標準 Excel A4 報表 (.xlsx)</button>
       <div class="btn-row">
         <button class="btn-outline" onclick="printMonthlySheet()">列印 / 存成 A4 PDF</button>
         <button class="btn-outline" onclick="exportCSV()">下載純文字 CSV</button>
@@ -686,7 +687,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(el._tid);
-  el._tid = setTimeout(() => el.classList.remove("show"), 2000);
+  el._tid = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
 function switchTab(name, btn) {
@@ -1001,182 +1002,267 @@ function renderExportPreview() {
   document.getElementById("previewRepWrap").innerHTML = rHtml;
 }
 
-function buildFormalReportHTML(forExcel = false) {
+/* ============================================================
+   Standard Native .xlsx Export using ExcelJS (Zero Warnings!)
+   ============================================================ */
+async function exportExcelXLSX() {
+  if (typeof ExcelJS === "undefined") {
+    alert("目前無法載入 Excel 元件（請確認手機或電腦已連線網路），將改以列印／PDF 模式開啟。");
+    printMonthlySheet();
+    return;
+  }
+
+  try {
+    const mData = getMonthData(currentMonth);
+    const rocLabel = formatROCMonth(currentMonth);
+    const reps = mData.replacements;
+    const repRows = Math.max(5, reps.length);
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "CEMS 鋼瓶管理系統";
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet("鋼瓶每月使用紀錄", {
+      pageSetup: {
+        paperSize: 9, // A4
+        orientation: "portrait",
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 1,
+        horizontalCentered: true,
+        verticalCentered: true,
+        margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 }
+      }
+    });
+
+    // 10-column unified A4 grid
+    ws.columns = [
+      { width: 7.5 },  // A: 日期 / 更換時間(左)
+      { width: 10.5 }, // B: 混合氣(左) / 更換時間(右)
+      { width: 12.5 }, // C: 混合氣(右) / 氣體類型
+      { width: 9.5 },  // D: HCL(左) / 舊瓶編號
+      { width: 9.0 },  // E: HCL(右) / 舊瓶殘壓
+      { width: 11.5 }, // F: O2高點 / 新瓶編號
+      { width: 11.5 }, // G: O2低點 / 新瓶效期
+      { width: 8.5 },  // H: 巡檢人員(左) / 氣密測漏
+      { width: 9.5 },  // I: 巡檢人員(右) / 更換人員
+      { width: 18.0 }  // J: 異常/備註
+    ];
+
+    const thinBorder = {
+      top: { style: "thin", color: { argb: "FF475569" } },
+      left: { style: "thin", color: { argb: "FF475569" } },
+      bottom: { style: "thin", color: { argb: "FF475569" } },
+      right: { style: "thin", color: { argb: "FF475569" } }
+    };
+    const navyFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+    const slateFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF334E68" } };
+    const subFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEBF1F5" } };
+    const metaFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+    const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+    const lowFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+
+    const fontTitle = { name: "微軟正黑體", size: 13, bold: true, color: { argb: "FFFFFFFF" } };
+    const fontMeta = { name: "微軟正黑體", size: 9, bold: true, color: { argb: "FF0F172A" } };
+    const fontMetaRed = { name: "微軟正黑體", size: 9, bold: true, color: { argb: "FF991B1B" } };
+    const fontTh = { name: "微軟正黑體", size: 9, bold: true, color: { argb: "FFFFFFFF" } };
+    const fontSubTh = { name: "微軟正黑體", size: 8.5, bold: true, color: { argb: "FF1E293B" } };
+    const fontTd = { name: "微軟正黑體", size: 9, color: { argb: "FF0F172A" } };
+    const fontLow = { name: "微軟正黑體", size: 9, bold: true, color: { argb: "FF991B1B" } };
+    const fontSign = { name: "微軟正黑體", size: 10, bold: true, color: { argb: "FF0F172A" } };
+
+    const alignC = { horizontal: "center", vertical: "middle", wrapText: true };
+    const alignL = { horizontal: "left", vertical: "middle", wrapText: true };
+    const alignR = { horizontal: "right", vertical: "middle", wrapText: true };
+
+    // Row 1: Title
+    ws.mergeCells("A1:J1");
+    const r1 = ws.getRow(1);
+    r1.height = 26;
+    ws.getCell("A1").value = "CEMS 標準氣體鋼瓶每月一次壓與更換紀錄表";
+    ws.getCell("A1").font = fontTitle;
+    ws.getCell("A1").fill = navyFill;
+    ws.getCell("A1").alignment = alignC;
+
+    // Row 2: Meta info
+    ws.mergeCells("A2:C2");
+    ws.mergeCells("D2:E2");
+    ws.mergeCells("F2:G2");
+    ws.mergeCells("H2:J2");
+    ws.getRow(2).height = 19;
+    ws.getCell("A2").value = `紀錄月份：${rocLabel}`;
+    ws.getCell("D2").value = "供應廠商：錦德";
+    ws.getCell("F2").value = "單位：kg/cm² (bar)";
+    ws.getCell("H2").value = "低壓警戒：一次側 ≦ 25 (紅底)";
+    for (let c = 1; c <= 10; c++) {
+      const cell = ws.getCell(2, c);
+      cell.fill = metaFill;
+      cell.border = thinBorder;
+      cell.font = c >= 8 ? fontMetaRed : fontMeta;
+      cell.alignment = c >= 8 ? alignR : (c === 1 ? alignL : alignC);
+    }
+
+    // Row 3: Daily Header
+    ws.mergeCells("B3:C3");
+    ws.mergeCells("D3:E3");
+    ws.mergeCells("H3:I3");
+    ws.getRow(3).height = 26;
+    ws.getCell("A3").value = "日期";
+    ws.getCell("B3").value = "混合氣(NOx CO SO2)\n(一次壓)";
+    ws.getCell("D3").value = "HCL\n(一次壓)";
+    ws.getCell("F3").value = "O2高點\n(一次壓)";
+    ws.getCell("G3").value = "O2低點\n(一次壓)";
+    ws.getCell("H3").value = "巡檢人員";
+    ws.getCell("J3").value = "異常 / 備註";
+    for (let c = 1; c <= 10; c++) {
+      const cell = ws.getCell(3, c);
+      cell.fill = navyFill;
+      cell.font = fontTh;
+      cell.alignment = alignC;
+      cell.border = thinBorder;
+    }
+
+    // Rows 4..34: Days 1..31
+    for (let d = 1; d <= 31; d++) {
+      const rIdx = 3 + d;
+      const rec = mData.daily[String(d)] || {};
+      ws.getRow(rIdx).height = 15.8;
+      ws.mergeCells(`B${rIdx}:C${rIdx}`);
+      ws.mergeCells(`D${rIdx}:E${rIdx}`);
+      ws.mergeCells(`H${rIdx}:I${rIdx}`);
+
+      ws.getCell(rIdx, 1).value = `${d} 日`;
+
+      const setPressureCell = (colIdx, key) => {
+        const raw = rec[key] ?? "";
+        const num = parseFloat(raw);
+        const cell = ws.getCell(rIdx, colIdx);
+        if (raw !== "" && !isNaN(num)) {
+          cell.value = num;
+          if (num > 0 && num <= LOW_LIMIT) {
+            cell._isLow = true;
+          }
+        } else {
+          cell.value = raw;
+        }
+      };
+
+      setPressureCell(2, "MIX");
+      setPressureCell(4, "HCL");
+      setPressureCell(6, "O2H");
+      setPressureCell(7, "O2L");
+      ws.getCell(rIdx, 8).value = rec.inspector || "";
+      ws.getCell(rIdx, 10).value = rec.note || "";
+
+      for (let c = 1; c <= 10; c++) {
+        const cell = ws.getCell(rIdx, c);
+        cell.border = thinBorder;
+        cell.alignment = c === 10 ? alignL : alignC;
+        if (cell._isLow) {
+          cell.fill = lowFill;
+          cell.font = fontLow;
+        } else {
+          if (d % 2 === 0) cell.fill = zebraFill;
+          cell.font = fontTd;
+        }
+      }
+    }
+
+    // Row 35: Spacer
+    ws.getRow(35).height = 7;
+
+    // Row 36: Replacement Section Bar
+    ws.mergeCells("A36:J36");
+    ws.getRow(36).height = 19;
+    ws.getCell("A36").value = "本月鋼瓶更換紀錄";
+    for (let c = 1; c <= 10; c++) {
+      const cell = ws.getCell(36, c);
+      cell.fill = slateFill;
+      cell.font = fontTh;
+      cell.alignment = alignL;
+      cell.border = thinBorder;
+    }
+
+    // Row 37: Replacement Header
+    ws.mergeCells("A37:B37");
+    ws.getRow(37).height = 19;
+    const repHeads = [
+      [1, "更換日期與時間"], [3, "氣體類型"], [4, "舊瓶編號"], [5, "舊瓶殘壓"],
+      [6, "新瓶編號"], [7, "新瓶效期"], [8, "氣密測漏"], [9, "更換人員"], [10, "備註"]
+    ];
+    repHeads.forEach(([c, txt]) => { ws.getCell(37, c).value = txt; });
+    for (let c = 1; c <= 10; c++) {
+      const cell = ws.getCell(37, c);
+      cell.fill = subFill;
+      cell.font = fontSubTh;
+      cell.alignment = alignC;
+      cell.border = thinBorder;
+    }
+
+    // Rows 38..: Replacement Rows
+    for (let i = 0; i < repRows; i++) {
+      const rIdx = 38 + i;
+      ws.getRow(rIdx).height = 17.5;
+      ws.mergeCells(`A${rIdx}:B${rIdx}`);
+      const r = reps[i];
+      if (r) {
+        ws.getCell(rIdx, 1).value = r.time;
+        ws.getCell(rIdx, 3).value = r.gas;
+        ws.getCell(rIdx, 4).value = r.oldNo;
+        ws.getCell(rIdx, 5).value = r.oldPress !== "" && !isNaN(parseFloat(r.oldPress)) ? parseFloat(r.oldPress) : r.oldPress;
+        ws.getCell(rIdx, 6).value = r.newNo;
+        ws.getCell(rIdx, 7).value = r.newExp;
+        ws.getCell(rIdx, 8).value = r.leak;
+        ws.getCell(rIdx, 9).value = r.staff;
+        ws.getCell(rIdx, 10).value = r.note;
+      }
+      for (let c = 1; c <= 10; c++) {
+        const cell = ws.getCell(rIdx, c);
+        cell.border = thinBorder;
+        cell.font = fontTd;
+        cell.alignment = c === 10 ? alignL : alignC;
+      }
+    }
+
+    // Sign-off Row (Only 填表人 & 複核)
+    const signSpacer = 38 + repRows;
+    ws.getRow(signSpacer).height = 8;
+    const signRow = signSpacer + 1;
+    ws.getRow(signRow).height = 24;
+    ws.mergeCells(`A${signRow}:E${signRow}`);
+    ws.mergeCells(`F${signRow}:J${signRow}`);
+    const cSignL = ws.getCell(signRow, 1);
+    cSignL.value = "填表人：________________________";
+    cSignL.font = fontSign;
+    cSignL.alignment = { horizontal: "left", vertical: "bottom" };
+
+    const cSignR = ws.getCell(signRow, 6);
+    cSignR.value = "複核：________________________";
+    cSignR.font = fontSign;
+    cSignR.alignment = { horizontal: "right", vertical: "bottom" };
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `CEMS_鋼瓶每月使用紀錄_${currentMonth}_錦德.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+    showToast("已匯出標準單頁 A4 (.xlsx) 報表");
+  } catch (err) {
+    console.error(err);
+    showToast("匯出失敗，請改用列印／PDF 或 CSV");
+  }
+}
+
+function buildPrintHTML() {
   const mData = getMonthData(currentMonth);
   const rocLabel = formatROCMonth(currentMonth);
   const reps = mData.replacements;
   const repRows = Math.max(5, reps.length);
 
-  if (forExcel) {
-    // Unified 10-column A4 grid (total 690px) so both Daily (7 logical cols) & Replacement (9 logical cols) align cleanly
-    let excelDailyRows = "";
-    for (let d = 1; d <= 31; d++) {
-      const rec = mData.daily[String(d)] || {};
-      const cellHtml = (key, colspan) => {
-        const v = rec[key] ?? "";
-        const n = parseFloat(v);
-        const isLow = v !== "" && !isNaN(n) && n > 0 && n <= LOW_LIMIT;
-        const st = isLow ? ' style="background:#FEE2E2;color:#991B1B;font-weight:bold;"' : "";
-        const cs = colspan > 1 ? ` colspan="${colspan}"` : "";
-        return `<td${cs}${st}>${v}</td>`;
-      };
-      excelDailyRows += `<tr style="height:15.5pt;">
-        <td>${d} 日</td>
-        ${cellHtml("MIX", 2)}
-        ${cellHtml("HCL", 2)}
-        ${cellHtml("O2H", 1)}
-        ${cellHtml("O2L", 1)}
-        <td colspan="2">${rec.inspector || ""}</td>
-        <td style="text-align:left;">${rec.note || ""}</td>
-      </tr>`;
-    }
-
-    return `
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:x="urn:schemas-microsoft-com:office:excel"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-<meta charset="UTF-8">
-<!--[if gte mso 9]>
-<xml>
-  <x:ExcelWorkbook>
-    <x:ExcelWorksheets>
-      <x:ExcelWorksheet>
-        <x:Name>鋼瓶每月使用紀錄</x:Name>
-        <x:WorksheetOptions>
-          <x:FitToPage/>
-          <x:Print>
-            <x:ValidPrinterInfo/>
-            <x:PaperSizeIndex>9</x:PaperSizeIndex>
-            <x:FitWidth>1</x:FitWidth>
-            <x:FitHeight>1</x:FitHeight>
-            <x:HorizontalResolution>600</x:HorizontalResolution>
-            <x:VerticalResolution>600</x:VerticalResolution>
-          </x:Print>
-          <x:Selected/>
-          <x:ProtectContents>False</x:ProtectContents>
-          <x:ProtectObjects>False</x:ProtectObjects>
-          <x:ProtectScenarios>False</x:ProtectScenarios>
-        </x:WorksheetOptions>
-      </x:ExcelWorksheet>
-    </x:ExcelWorksheets>
-  </x:ExcelWorkbook>
-</xml>
-<![endif]-->
-<style>
-  @page {
-    size: A4 portrait;
-    margin: 0.3in 0.25in 0.3in 0.25in;
-    mso-header-margin: 0.15in;
-    mso-footer-margin: 0.15in;
-    mso-horizontal-page-align: center;
-    mso-vertical-page-align: center;
-  }
-  body { font-family: "微軟正黑體", sans-serif; margin: 0; }
-  table { border-collapse: collapse; table-layout: fixed; width: 690px; }
-  th, td {
-    border: 0.5pt solid #475569;
-    text-align: center;
-    vertical-align: middle;
-    font-size: 9pt;
-    padding: 1.5pt 3pt;
-    mso-number-format: "@";
-  }
-  th { background: #1E3A5F; color: #FFFFFF; font-weight: bold; }
-  .subth { background: #EBF1F5; color: #1E293B; font-weight: bold; font-size: 8.5pt; }
-  .title {
-    font-size: 13pt;
-    font-weight: bold;
-    background: #1E3A5F;
-    color: #FFFFFF;
-    border: none;
-    height: 26pt;
-  }
-  .meta {
-    background: #F1F5F9;
-    font-weight: bold;
-    font-size: 8.5pt;
-    text-align: left;
-    height: 18pt;
-  }
-  .sec-bar {
-    background: #334E68;
-    color: #FFFFFF;
-    font-weight: bold;
-    font-size: 9.5pt;
-    text-align: left;
-    height: 18pt;
-  }
-  .sign-cell {
-    border: none;
-    font-size: 10pt;
-    font-weight: bold;
-    height: 26pt;
-    vertical-align: bottom;
-  }
-</style>
-</head>
-<body>
-<table>
-  <colgroup>
-    <col width="46">
-    <col width="66">
-    <col width="82">
-    <col width="60">
-    <col width="56">
-    <col width="76">
-    <col width="76">
-    <col width="52">
-    <col width="60">
-    <col width="116">
-  </colgroup>
-  <tr><td colspan="10" class="title">CEMS 標準氣體鋼瓶每月一次壓與更換紀錄表</td></tr>
-  <tr>
-    <td colspan="3" class="meta">紀錄月份：${rocLabel}</td>
-    <td colspan="2" class="meta">供應廠商：錦德</td>
-    <td colspan="2" class="meta">單位：kg/cm² (bar)</td>
-    <td colspan="3" class="meta" style="color:#991B1B; text-align:right;">低壓警戒：一次側 ≦ 25 (紅底)</td>
-  </tr>
-  <tr style="height:26pt;">
-    <th>日期</th>
-    <th colspan="2">混合氣(NOx CO SO2)<br>(一次壓)</th>
-    <th colspan="2">HCL<br>(一次壓)</th>
-    <th>O2高點<br>(一次壓)</th>
-    <th>O2低點<br>(一次壓)</th>
-    <th colspan="2">巡檢人員</th>
-    <th>異常 / 備註</th>
-  </tr>
-  ${excelDailyRows}
-  <tr style="height:7pt;"><td colspan="10" style="border:none;"></td></tr>
-  <tr><td colspan="10" class="sec-bar">本月鋼瓶更換紀錄</td></tr>
-  <tr style="height:19pt;">
-    <th class="subth" colspan="2">更換日期與時間</th>
-    <th class="subth">氣體類型</th>
-    <th class="subth">舊瓶編號</th>
-    <th class="subth">舊瓶殘壓</th>
-    <th class="subth">新瓶編號</th>
-    <th class="subth">新瓶效期</th>
-    <th class="subth">氣密測漏</th>
-    <th class="subth">更換人員</th>
-    <th class="subth">備註</th>
-  </tr>
-  ${Array.from({length: repRows}).map((_, i) => {
-    const r = reps[i];
-    return r
-      ? `<tr style="height:17.5pt;"><td colspan="2">${r.time}</td><td>${r.gas}</td><td>${r.oldNo}</td><td>${r.oldPress}</td><td>${r.newNo}</td><td>${r.newExp}</td><td>${r.leak}</td><td>${r.staff}</td><td style="text-align:left;">${r.note}</td></tr>`
-      : `<tr style="height:17.5pt;"><td colspan="2">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
-  }).join("")}
-  <tr style="height:8pt;"><td colspan="10" style="border:none;"></td></tr>
-  <tr>
-    <td colspan="5" class="sign-cell" style="text-align:left; padding-left:12pt;">填表人：________________________</td>
-    <td colspan="5" class="sign-cell" style="text-align:right; padding-right:12pt;">複核：________________________</td>
-  </tr>
-</table>
-</body>
-</html>`;
-  }
-
-  // Print A4 HTML
   let dailyRowsHtml = "";
   for (let d = 1; d <= 31; d++) {
     const rec = mData.daily[String(d)] || {};
@@ -1246,12 +1332,6 @@ function downloadBlob(content, filename, mimeType) {
   setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
 }
 
-function exportExcel() {
-  const html = buildFormalReportHTML(true);
-  downloadBlob(html, `CEMS_鋼瓶每月使用紀錄_${currentMonth}_錦德.xls`, "application/vnd.ms-excel;charset=utf-8");
-  showToast("已匯出單頁 A4 Excel 報表");
-}
-
 function exportCSV() {
   const mData = getMonthData(currentMonth);
   const lines = [];
@@ -1273,7 +1353,7 @@ function exportCSV() {
 }
 
 function printMonthlySheet() {
-  document.getElementById("printArea").innerHTML = buildFormalReportHTML(false);
+  document.getElementById("printArea").innerHTML = buildPrintHTML();
   window.print();
 }
 
